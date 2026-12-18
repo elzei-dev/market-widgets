@@ -3,8 +3,8 @@ name: Live sector moves
 on:
   workflow_dispatch:
   schedule:
-    # every 15 minutes around US market hours, in summer and winter time (times in UTC). The script itself stops when the market is closed
-    - cron: "4,19,34,49 13-21 * * 1-5"
+    # every 5 minutes around US market hours, in summer and winter time (times in UTC). The script itself stops when the market is closed
+    - cron: "2-59/5 13-21 * * 1-5"
 
 permissions:
   contents: write

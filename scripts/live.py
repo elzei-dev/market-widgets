@@ -1,6 +1,7 @@
-"""Adds the sector moves of this moment to data/sectors.json, as "now", while US stocks trade.
+"""Adds the moves of this moment to data/sectors.json while US stocks trade: the 11 sector funds and the S&P 500 fund as "now",
+and the large companies of each sector as "stocks", which the Sector Heat Map widget shows in turn in each sector's block.
 
-The widget reads the newest of "now" and the last close. The file holds only percent moves, no prices.
+The widget reads the newest of "now" and the last close, and keeps the last "stocks" that it saw. The file holds only percent moves, no prices.
 The key comes from the repository secret FINNHUB_KEY (a free key of finnhub.io, for personal use). It is never printed or saved."""
 import json, os, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
@@ -8,6 +9,8 @@ from zoneinfo import ZoneInfo
 
 NY = ZoneInfo("America/New_York")
 FUNDS = "XLK XLF XLY XLV XLC XLI XLP XLE XLU XLRE XLB".split()
+# 3 large companies of each sector, in the order of FUNDS. The widget has the same list
+STOCKS = "NVDA AAPL MSFT JPM V MA AMZN TSLA HD LLY JNJ ABBV GOOGL META NFLX GE CAT RTX WMT COST PG XOM CVX COP NEE SO CEG PLD AMT WELL LIN SHW NEM".split()
 FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "sectors.json")
 URL = os.environ.get("FINNHUB_URL", "https://finnhub.io/api/v1/quote")
 OPEN, CLOSE, LAST_RUN = 9 * 60 + 30, 16 * 60, 17 * 60
@@ -18,20 +21,27 @@ def stop(why, code=0):
     sys.exit(code)
 
 
-def quote(symbol, key):
+def quote(symbol, key, must=True):
+    """The quote of 1 symbol. A fund that fails stops the run; a company that fails is left out."""
     request = urllib.request.Request(f"{URL}?symbol={symbol}", headers={"X-Finnhub-Token": key})
     for attempt in range(3):
         try:
             with urllib.request.urlopen(request, timeout=20) as reply:
                 return json.load(reply)
         except urllib.error.HTTPError as error:
-            if error.code in (401, 403):
+            if error.code in (401, 403) and must:
                 stop(f"Finnhub refused the key for {symbol} (HTTP {error.code})", 1)
-            if attempt == 2:
-                stop(f"HTTP {error.code} for {symbol}", 1)
+            if attempt == 2 or error.code in (401, 403):
+                if must:
+                    stop(f"HTTP {error.code} for {symbol}", 1)
+                print(f"left out {symbol}: HTTP {error.code}")
+                return None
         except OSError as error:
             if attempt == 2:
-                stop(f"no answer for {symbol}: {type(error).__name__}", 1)
+                if must:
+                    stop(f"no answer for {symbol}: {type(error).__name__}", 1)
+                print(f"left out {symbol}: {type(error).__name__}")
+                return None
         time.sleep(3)
 
 
@@ -60,19 +70,35 @@ def main(now=None):
             stop(f"{symbol} moved by 20% or more, which is not believable", 1)
         times.append(at)
 
-    # the time of the oldest of the 12 prices, so that the map never claims to be newer than it is. After the bell it is the close
-    asof = end if max(times) >= end or minute >= CLOSE + 5 else min(times)
+    # the companies: each with its own price of today. One that has not traded today, or moved by 40% or more, is left out
+    stocks, stock_times = {}, []
+    for symbol in STOCKS:
+        q = quote(symbol, key, must=False) or {}
+        price, before, at = q.get("c"), q.get("pc"), q.get("t")
+        if not price or not before or not at or at < start:
+            continue
+        move = round((price / before - 1) * 100, 2)
+        if abs(move) < 40:
+            stocks[symbol] = move
+            stock_times.append(at)
+
+    # the time of the oldest of the prices, so that the map never claims to be newer than it is. After the bell it is the close
+    late = minute >= CLOSE + 5
+    asof = end if max(times) >= end or late else min(times)
     say = lambda seconds: datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(FILE, encoding="utf-8") as f:
         data = json.load(f)
-    was = data.get("now", {})
     new = {"at": say(now.timestamp()), "asof": say(asof), "index": moves["SPY"], "sectors": [{"id": s, "change": moves[s]} for s in FUNDS]}
-    if {**was, "at": ""} == {**new, "at": ""}:
+    fresh = {"now": new}
+    if stocks:
+        fresh["stocks"] = {"at": new["at"], "asof": say(end if max(stock_times) >= end or late else min(stock_times)), "moves": stocks}
+    same = lambda a, b: {**(a or {}), "at": ""} == {**(b or {}), "at": ""}
+    if all(same(data.get(k), v) for k, v in fresh.items()):
         stop("no move since the last run")
-    data["now"] = new
+    data.update(fresh)
     with open(FILE, "w", encoding="utf-8") as f:
         f.write(json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace('{"id"', '\n{"id"') + "\n")
-    print("wrote the moves of", new["asof"])
+    print("wrote the moves of", new["asof"], "and", len(stocks), "companies")
 
 
 if __name__ == "__main__":
