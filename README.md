@@ -12,6 +12,10 @@ If the sources look wrong or incomplete on a day, the script writes nothing and 
 
 Run it by hand: **Actions → Daily market files → Run workflow**.
 
+## Live moves
+While US stocks trade, **Live sector moves** runs every 5 minutes. It adds to `data/sectors.json` the moves of this moment of the 11 sector funds (`now`) and of 3 large companies in each sector (`stocks`), in percent since the last close. The Sector Heat Map widget shows the companies in turn in each sector's block.
+It needs a free [Finnhub](https://finnhub.io) key as the repository secret `FINNHUB_KEY` (**Settings → Secrets and variables → Actions**). Without it, the job writes nothing. The key is never printed or saved in a file.
+
 ## Sources
 Company filings at SEC EDGAR; Wikipedia's [List of S&P 500 companies](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) (CC BY-SA 4.0); and these public projects:
 [brswattt/pocket-stocks-data](https://github.com/brswattt/pocket-stocks-data), [datasets/s-and-p-500-companies-financials](https://github.com/datasets/s-and-p-500-companies-financials),
