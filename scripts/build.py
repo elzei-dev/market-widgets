@@ -198,4 +198,14 @@ def write(name, o):
 os.makedirs(ROOT + "/data", exist_ok=True)
 write("screener.json", {"at": stamp, "day": TODAY, "base": BASE, "screens": screens, "moves": moves, "off": off})
 write("sectors.json", {"at": stamp, "asof": close, "index": day("^GSPC"), "sectors": [{"id": t, "change": day(t)} for t in FUNDS]})
+
+# ---------------------------------------------------------------- the S&P 500 map: each member's move of the day, by sector fund, the largest company first
+# Only moves of the last day count. With fewer than 480 members it writes nothing, and the widget keeps the last file
+FUND_OF = {"Technology": "XLK", "Financials": "XLF", "Consumer": "XLY", "Health": "XLV", "Communication": "XLC", "Industrials": "XLI", "Staples": "XLP", "Energy": "XLE", "Utilities": "XLU", "Real Estate": "XLRE", "Materials": "XLB"}
+members = [r for r in R if r["sym"].replace(".", "-") in sec and r["when"] == TODAY and r["d1"] is not None and abs(r["d1"]) < 40 and r["sector"] in FUND_OF]
+if len(members) >= 480:
+    by = {f: [] for f in FUNDS}
+    for r in sorted(members, key=lambda r: -(r["cap"] or 0)): by[FUND_OF[r["sector"]]].append([r["sym"], round(r["d1"], 2)])
+    write("sp500.json", {"at": stamp, "asof": close, "day": TODAY, "index": day("^GSPC"), "sectors": [{"id": f, "stocks": by[f]} for f in FUNDS]})
+else: print("sp500.json not written: only", len(members), "members have a move of", TODAY)
 print(TODAY, len(R), "companies;", {a["id"]: a["fit"] for a in screens})

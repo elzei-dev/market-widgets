@@ -6,6 +6,7 @@ Data files for my iPhone widgets. A script runs after each US market close and w
 |---|---|
 | `data/screener.json` | 7 stock screens: how many companies pass, the largest ones that do, the spread of the measure, and how far each listed company has moved since the base day in `config.json` |
 | `data/sectors.json` | The day's move of the S&P 500 and of its 11 sectors, in percent |
+| `data/sp500.json` | The day's move of each of the about 500 S&P 500 companies, in percent, grouped by the sector fund, the largest company first (the Market Brief's S&P 500 map) |
 
 These are results that the script works out itself. Prices, forecasts and other figures of the sources are not copied here.
 If the sources look wrong or incomplete on a day, the script writes nothing and the last good files stay.
